@@ -99,7 +99,7 @@ struct Token {
     bool dollar = false;
 };
 
-enum class ValueType { Void, Null, Int, Double, Bool, String, Function, Object, ObjectWeak, Class, Namespace, Future, Thread, HttpServer, HttpRequest, HttpResponse, UploadedFile, Array, Map, Exception, MysqlConn, MysqlResult, MysqlRow };
+enum class ValueType { Void, Null, Int, Double, Bool, String, Function, Object, ObjectWeak, Class, Namespace, Future, Thread, HttpServer, HttpRequest, HttpResponse, UploadedFile, Array, Map, Exception, FileHandle, MysqlConn, MysqlResult, MysqlRow };
 
 struct FunctionValue;
 struct ObjectInstance;
@@ -114,6 +114,7 @@ struct UploadedFile;
 struct MysqlConnectionData;
 struct MysqlResultData;
 struct MysqlResultRow;
+struct FileData;
 struct ArrayData;
 struct MapData;
 struct ExceptionData;
@@ -183,6 +184,9 @@ struct Value {
     }
     std::shared_ptr<ExceptionData> exceptionPtr() const {
         return std::static_pointer_cast<ExceptionData>(payload);
+    }
+    std::shared_ptr<FileData> filePtr() const {
+        return std::static_pointer_cast<FileData>(payload);
     }
 
     std::string& str() { return *strPtr(); }

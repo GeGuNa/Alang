@@ -1,0 +1,31 @@
+println("filesystem API");
+
+var dir = "/tmp/opencode/alang_fs_demo";
+mkdir(dir);
+
+var path = dir . "/notes.txt";
+var f = new File();
+println("open:", f->open(path, "w"));
+println("written:", f->write("first line\nsecond line\n"));
+f->close();
+
+println("exists:", file_exists(path));
+println("size:", file_size(path));
+
+var r = new File();
+r->open(path, "r");
+println("line:", r->readLine());
+println("rest:", r->readAll());
+r->close();
+
+var a = new File();
+a->open(path, "a");
+a->write("third line\n");
+a->close();
+println("size after append:", file_size(path));
+
+println("copy:", copy_file(path, dir . "/copy.txt"));
+println("copy size:", file_size(dir . "/copy.txt"));
+println("list:", len(list_dir(dir)));
+println("delete:", file_delete(dir . "/copy.txt"));
+println("delete original:", file_delete(path));

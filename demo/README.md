@@ -25,6 +25,8 @@ Run any example from the repository root:
     ./prog demo/php_variables.alang
     ./prog demo/showcase.alang
 
+`fs.alang` demonstrates the filesystem API.
+
 `collections.alang` and `switch_exceptions.alang` cover arrays/maps/foreach, switch and exceptions.
 
 `struct.alang` shows C++-style structs (public by default).

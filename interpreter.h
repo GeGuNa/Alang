@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "ast.h"
+#include "fs.h"
 #include "http.h"
 #include "mysql.h"
 #include "token.hpp"
@@ -192,6 +193,7 @@ struct Interpreter : std::enable_shared_from_this<Interpreter> {
     std::vector<Frame> frames;
     std::vector<std::shared_ptr<HttpServerState>> serverStates;
     std::vector<std::shared_ptr<MysqlConnectionData>> mysqlConnections;
+    std::vector<std::shared_ptr<FileData>> fileHandles;
     std::unordered_map<std::string, int> globalSlots;
 
     void compileProgram(const std::vector<StmtPtr>& program);
@@ -229,6 +231,8 @@ struct Interpreter : std::enable_shared_from_this<Interpreter> {
                       int argc, bool& handled);
     Value collectionMethod(const Value& object, const std::string& name, const Value* args,
                            int argc, bool& handled);
+    Value fsMethod(const Value& object, const std::string& name, const Value* args,
+                   int argc, bool& handled);
     Value callFunctionValue(const FunctionValue& function, const std::vector<Value>& args);
     Value callMethod(const Value& object, const std::string& name, const std::vector<Value>& args);
     Value callMethodFrom(const std::shared_ptr<ClassInfo>& info, const Value& object,

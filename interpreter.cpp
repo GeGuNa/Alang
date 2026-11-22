@@ -1,4 +1,5 @@
 #include "interpreter.h"
+#include "fs.h"
 #include "http.h"
 #include "mysql.h"
 
@@ -82,6 +83,7 @@ bool truthy(const Value& value) {
         case ValueType::Array: return static_cast<bool>(value.arrayPtr());
         case ValueType::Map: return static_cast<bool>(value.mapPtr());
         case ValueType::Exception: return static_cast<bool>(value.exceptionPtr());
+        case ValueType::FileHandle: return static_cast<bool>(value.filePtr());
         case ValueType::MysqlConn: return static_cast<bool>(value.mysqlPtr());
         case ValueType::MysqlResult: return static_cast<bool>(value.mysqlResultPtr());
         case ValueType::MysqlRow: return static_cast<bool>(value.mysqlRowPtr());
@@ -116,6 +118,7 @@ double asNumber(const Value& value) {
         case ValueType::Array: return 0.0;
         case ValueType::Map: return 0.0;
         case ValueType::Exception: return 0.0;
+        case ValueType::FileHandle: return 0.0;
         case ValueType::MysqlConn: return 0.0;
         case ValueType::MysqlResult: return 0.0;
         case ValueType::MysqlRow: return 0.0;
@@ -172,6 +175,7 @@ std::string valueToString(const Value& value) {
             std::shared_ptr<ExceptionData> error = value.exceptionPtr();
             return error ? "Exception: " + error->message : "Exception";
         }
+        case ValueType::FileHandle: return "<file handle>";
         case ValueType::MysqlConn: return "<mysql>";
         case ValueType::MysqlResult: return "<mysql result>";
         case ValueType::MysqlRow: return "<mysql row>";
@@ -774,6 +778,14 @@ Value createObject(Interpreter& interpreter, const std::shared_ptr<ClassInfo>& c
     if (classInfo->name == "Thread" && !args.empty()) {
         object->properties["__fn"] = args[0];
     }
+    if (classInfo->name == "File") {
+        auto file = std::make_shared<FileData>();
+        interpreter.fileHandles.push_back(file);
+        Value value;
+        value.type = ValueType::FileHandle;
+        value.payload = file;
+        return value;
+    }
     if (classInfo->name == "MySQL") {
         Value connection;
         connection.type = ValueType::MysqlConn;
@@ -908,6 +920,9 @@ Value MemberCallExpr::eval(Interpreter& interpreter) {
     }
     if (!handled) {
         special = interpreter.collectionMethod(object, name, args.data(), argc, handled);
+    }
+    if (!handled) {
+        special = interpreter.fsMethod(object, name, args.data(), argc, handled);
     }
     if (handled) {
         return special;
@@ -1187,6 +1202,35 @@ Interpreter::Interpreter() {
         return makeVoid();
     };
 
+    natives["file_exists"] = [](Interpreter&, const std::vector<Value>& args) {
+        return makeBool(!args.empty() && fsExists(args[0].str()));
+    };
+    natives["file_delete"] = [](Interpreter&, const std::vector<Value>& args) {
+        return makeBool(!args.empty() && fsDelete(args[0].str()));
+    };
+    natives["file_size"] = [](Interpreter&, const std::vector<Value>& args) {
+        return makeInt(args.empty() ? -1 : fsSize(args[0].str()));
+    };
+    natives["list_dir"] = [](Interpreter&, const std::vector<Value>& args) {
+        auto array = std::make_shared<ArrayData>();
+        if (!args.empty()) {
+            for (const auto& entry : fsList(args[0].str())) array->items.push_back(makeString(entry));
+        }
+        Value value;
+        value.type = ValueType::Array;
+        value.payload = array;
+        return value;
+    };
+    natives["mkdir"] = [](Interpreter&, const std::vector<Value>& args) {
+        return makeBool(!args.empty() && fsMkdir(args[0].str()));
+    };
+    natives["copy_file"] = [](Interpreter&, const std::vector<Value>& args) {
+        return makeBool(args.size() >= 2 && fsCopy(args[0].str(), args[1].str()));
+    };
+    natives["rename_file"] = [](Interpreter&, const std::vector<Value>& args) {
+        return makeBool(args.size() >= 2 && fsRename(args[0].str(), args[1].str()));
+    };
+
     natives["len"] = [](Interpreter&, const std::vector<Value>& args) {
         if (args.empty()) return makeInt(0);
         const Value& value = args[0];
@@ -1224,6 +1268,14 @@ Interpreter::Interpreter() {
     serverClass->methods["served"] = FunctionValue{};
     serverClass->methods["close"] = FunctionValue{};
     classes["Server"] = serverClass;
+
+    auto fileClass = std::make_shared<ClassInfo>();
+    fileClass->name = "File";
+    for (const char* method : {"open", "close", "read", "readAll", "readLine", "write",
+                               "seek", "tell", "eof", "flush", "isOpen", "path"}) {
+        fileClass->methods[method] = FunctionValue{};
+    }
+    classes["File"] = fileClass;
 
     auto mysqlClass = std::make_shared<ClassInfo>();
     mysqlClass->name = "MySQL";
@@ -1355,6 +1407,9 @@ void collectLiveObjects(const Value& value, std::vector<std::shared_ptr<ObjectIn
 }
 
 void Interpreter::shutdown() {
+    for (auto& file : fileHandles) {
+        if (file) file->closeFile();
+    }
     for (auto& connection : mysqlConnections) {
         if (connection) mysqlClose(*connection);
     }
@@ -1843,6 +1898,9 @@ Value Interpreter::runFrame(Frame& frame) {
                 }
                 if (!handled) {
                     special = collectionMethod(object, name, argBuffer, argc, handled);
+                }
+                if (!handled) {
+                    special = fsMethod(object, name, argBuffer, argc, handled);
                 }
                 if (handled) {
                     push(special);
@@ -2874,6 +2932,65 @@ Value Interpreter::collectionMethod(const Value& object, const std::string& name
         if (name == "type") return makeString(error->type);
         handled = false;
         return makeVoid();
+    }
+
+    handled = false;
+    return makeVoid();
+}
+
+Value Interpreter::fsMethod(const Value& object, const std::string& name, const Value* args,
+                            int argc, bool& handled) {
+    if (object.type != ValueType::FileHandle) {
+        handled = false;
+        return makeVoid();
+    }
+    handled = true;
+    std::shared_ptr<FileData> file = object.filePtr();
+    if (!file) {
+        throw LangError("Invalid file handle");
+    }
+
+    if (name == "open") {
+        if (argc < 1) throw LangError("open requires a path");
+        std::string mode = argc > 1 ? args[1].str() : "r";
+        return makeBool(fileOpen(*file, args[0].str(), mode));
+    }
+    if (name == "close") {
+        fileClose(*file);
+        return makeVoid();
+    }
+    if (name == "read") {
+        long long count = argc > 0 ? args[0].ival : 1024;
+        return makeString(fileRead(*file, count));
+    }
+    if (name == "readAll") {
+        return makeString(fileReadAll(*file));
+    }
+    if (name == "readLine") {
+        return makeString(fileReadLine(*file));
+    }
+    if (name == "write") {
+        if (argc < 1) return makeInt(0);
+        return makeInt(fileWrite(*file, valueToString(args[0])));
+    }
+    if (name == "seek") {
+        return makeBool(argc > 0 && fileSeek(*file, args[0].ival));
+    }
+    if (name == "tell") {
+        return makeInt(fileTell(*file));
+    }
+    if (name == "eof") {
+        return makeBool(fileEof(*file));
+    }
+    if (name == "flush") {
+        fileFlush(*file);
+        return makeVoid();
+    }
+    if (name == "isOpen") {
+        return makeBool(file->handle != nullptr);
+    }
+    if (name == "path") {
+        return makeString(file->path);
     }
 
     handled = false;

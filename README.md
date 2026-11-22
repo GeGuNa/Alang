@@ -4,7 +4,7 @@ PHP-like interpreter written in C++17.
 
 ## Build
 
-    g++ -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic -o prog main.cpp lexer.cpp parser.cpp interpreter.cpp vm.cpp http.cpp mysql.cpp -lssl -lcrypto -l:libmysqlclient.so.21
+    g++ -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic -o prog main.cpp lexer.cpp parser.cpp interpreter.cpp vm.cpp http.cpp mysql.cpp fs.cpp -lssl -lcrypto -l:libmysqlclient.so.21
 
 ## Run
 
@@ -104,6 +104,17 @@ Namespaces with C++-style `using namespace` and `Name::member` lookup:
     var v = new Vec();
     println(stD::PI, hello(), PI);
 
+
+## Filesystem
+
+The `File` class gives open/read/write/close with modes like `r`, `w`, `a`, `rb`, `wb`: `open(path, mode)`, `close()`, `read(size)`, `readAll()`, `readLine()`, `write(data)`, `seek(pos)`, `tell()`, `eof()`, `flush()`, `isOpen()`, `path()`. Global helpers: `file_exists(path)`, `file_delete(path)`, `file_size(path)`, `list_dir(path)` (returns an array), `mkdir(path)`, `copy_file(src, dst)`, `rename_file(src, dst)`:
+
+    var f = new File();
+    if (f->open("test.txt", "w")) {
+        f->write("hello\n");
+        f->close();
+    }
+    println(file_size("test.txt"));
 
 ## Collections, switch and exceptions
 

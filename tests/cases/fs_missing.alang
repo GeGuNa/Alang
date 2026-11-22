@@ -1,0 +1,6 @@
+println("exists:", file_exists("/tmp/opencode/alang_fs_tests/does_not_exist"));
+println("size:", file_size("/tmp/opencode/alang_fs_tests/does_not_exist"));
+var f = new File();
+println("open:", f->open("/tmp/opencode/alang_fs_tests/does_not_exist", "r"));
+println("isOpen:", f->isOpen());
+println("read:", f->readAll());

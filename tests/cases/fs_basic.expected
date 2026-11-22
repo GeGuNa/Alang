@@ -1,0 +1,14 @@
+open: true
+write: 12
+exists: true
+size: 12
+readopen: true
+line: hello
+rest: world
+
+copy: true
+copysize: 12
+rename: true
+renamed: true
+delete: true
+delete2: true
