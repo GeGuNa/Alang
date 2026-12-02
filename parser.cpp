@@ -1,7 +1,94 @@
 #include "parser.h"
 
+#include <cctype>
 #include <memory>
 #include <utility>
+
+namespace {
+
+bool isInterpNameStart(char c) {
+    return std::isalpha(static_cast<unsigned char>(c)) != 0 || c == '_';
+}
+
+bool isInterpNameChar(char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_';
+}
+
+ExprPtr interpolatedString(const Token& token) {
+    const std::string& text = token.text;
+    std::vector<ExprPtr> parts;
+    std::string literal;
+
+    auto flushLiteral = [&]() {
+        if (!literal.empty()) {
+            parts.push_back(std::make_shared<LiteralExpr>(makeString(literal)));
+            literal.clear();
+        }
+    };
+
+    for (std::size_t i = 0; i < text.size();) {
+        char c = text[i];
+        if (c == '\\' && i + 1 < text.size()) {
+            char next = text[i + 1];
+            if (next == '\\' || next == '$') {
+                literal.push_back(next);
+                i += 2;
+                continue;
+            }
+        }
+        if (c != '$') {
+            literal.push_back(c);
+            ++i;
+            continue;
+        }
+
+        ++i; // consume '$'
+        std::string name;
+        if (i < text.size() && text[i] == '{') {
+            ++i;
+            while (i < text.size() && text[i] != '}') {
+                name.push_back(text[i++]);
+            }
+            if (i >= text.size()) {
+                throw LangError(lineMessage(token, "Unterminated interpolation: expected '}'"));
+            }
+            ++i; // consume '}'
+            if (name.empty() || !isInterpNameStart(name[0])) {
+                throw LangError(lineMessage(token, "Invalid variable name in interpolation: ${" + name + "}"));
+            }
+            for (char ch : name) {
+                if (!isInterpNameChar(ch)) {
+                    throw LangError(lineMessage(token, "Invalid variable name in interpolation: ${" + name + "}"));
+                }
+            }
+        } else if (i < text.size() && isInterpNameStart(text[i])) {
+            while (i < text.size() && isInterpNameChar(text[i])) {
+                name.push_back(text[i++]);
+            }
+        }
+
+        if (name.empty()) {
+            literal.push_back('$');
+            continue;
+        }
+
+        flushLiteral();
+        parts.push_back(std::make_shared<VarExpr>("$" + name, true));
+    }
+    flushLiteral();
+
+    if (parts.empty()) {
+        return std::make_shared<LiteralExpr>(makeString(""));
+    }
+    if (parts.size() == 1) {
+        if (auto literalOnly = std::dynamic_pointer_cast<LiteralExpr>(parts[0])) {
+            return literalOnly;
+        }
+    }
+    return std::make_shared<InterpolatedStringExpr>(std::move(parts));
+}
+
+} // namespace
 
 const Token& Parser::peek() const {
     return tokens_[current_];
@@ -656,7 +743,10 @@ ExprPtr Parser::primary() {
     if (match({T_FLOAT_LIT})) {
         return std::make_shared<LiteralExpr>(makeDouble(previous().dval));
     }
-    if (match({T_STRING_LIT, T_CHAR_LIT})) {
+    if (match({T_STRING_LIT})) {
+        return interpolatedString(previous());
+    }
+    if (match({T_CHAR_LIT})) {
         return std::make_shared<LiteralExpr>(makeString(previous().text));
     }
     if (match({T_IDENT})) {

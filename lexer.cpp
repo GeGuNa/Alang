@@ -224,7 +224,15 @@ Token Lexer::stringLiteral(char quote) {
                 case 't': value.push_back('\t'); break;
                 case 'r': value.push_back('\r'); break;
                 case '0': value.push_back('\0'); break;
-                case '\\': value.push_back('\\'); break;
+                case '\\':
+                    // Keep escapes that the string interpolator needs to decode.
+                    if (quote == '"') { value.push_back('\\'); }
+                    value.push_back('\\');
+                    break;
+                case '$':
+                    if (quote == '"') { value.push_back('\\'); }
+                    value.push_back('$');
+                    break;
                 case '\'': value.push_back('\''); break;
                 case '"': value.push_back('"'); break;
                 default: value.push_back(escaped); break;

@@ -212,6 +212,13 @@ Loops also accept Rust-style forms. `for { }` and `while { }` are infinite loops
 Operators: `=`, `+`, `-`, `*`, `/`, `%`, `==`, `!=`, `>`, `>=`, `<`, `<=`, `!`, `&&`, `||`.
 Strings concatenate with `+` or the PHP-style `.` operator (`"a" . 1`).
 String literals support `\n`, `\t`, `\r`, `\\`, `\"` and `\'` escapes.
+
+Double-quoted strings interpolate `$name` and `${name}` variables at evaluation time:
+
+    $name = "Alang";
+    println("hello $name", "size ${name}"); // hello Alang size Alang
+
+Use `\$` for a literal dollar sign (`"$100"` is already literal since digits cannot start a name). Single-quoted strings are never interpolated.
 Source comments use double-slash, hash, or slash-star delimiters.
 Built-in output functions: `print`, `echo`, `println`.
 

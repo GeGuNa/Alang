@@ -1,0 +1,10 @@
+println("Alang all syntax");
+
+println("output functions");
+print("print ");
+echo("echo ");
+println("println");
+
+
+
+

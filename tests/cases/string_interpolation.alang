@@ -1,0 +1,9 @@
+$e = "qweqwe";
+echo ("  $e "); println();
+println("[$e] ${e} a${e}b");
+$n = 7;
+println("n=$n! $100");
+println("cost: \$e");
+println("back\\slash $e");
+function greet($who, $count) { return "hi $who #${count}"; }
+println(greet("bob", 2));

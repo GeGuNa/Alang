@@ -515,10 +515,6 @@ Value storeObject(const Value& value) {
     return storeObject(value, nullptr);
 }
 
-Value LiteralExpr::eval(Interpreter&) {
-    return value;
-}
-
 Value resolveName(Interpreter& interpreter, const std::string& name) {
     auto nativeValueIt = interpreter.nativeValues.find(name);
     if (nativeValueIt != interpreter.nativeValues.end()) {
@@ -562,6 +558,18 @@ Value resolveName(Interpreter& interpreter, const std::string& name) {
     }
 
     throw LangError("Undefined variable: " + name);
+}
+
+Value LiteralExpr::eval(Interpreter&) {
+    return value;
+}
+
+Value InterpolatedStringExpr::eval(Interpreter& interpreter) {
+    std::string result;
+    for (const ExprPtr& part : parts) {
+        result += valueToString(part->eval(interpreter));
+    }
+    return makeString(std::move(result));
 }
 
 Value VarExpr::eval(Interpreter& interpreter) {

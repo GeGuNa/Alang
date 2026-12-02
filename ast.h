@@ -43,6 +43,14 @@ struct LiteralExpr : Expr {
     Value eval(Interpreter&) override;
 };
 
+struct InterpolatedStringExpr : Expr {
+    std::vector<ExprPtr> parts;
+
+    explicit InterpolatedStringExpr(std::vector<ExprPtr> p) : parts(std::move(p)) {}
+
+    Value eval(Interpreter&) override;
+};
+
 struct VarExpr : Expr {
     std::string name;
     bool fromDollar = false;

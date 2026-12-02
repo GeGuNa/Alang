@@ -192,6 +192,16 @@ private:
             return;
         }
 
+        if (auto interpolated = std::dynamic_pointer_cast<InterpolatedStringExpr>(expr)) {
+            for (std::size_t i = 0; i < interpolated->parts.size(); ++i) {
+                compileExpression(interpolated->parts[i]);
+                if (i > 0) {
+                    emit(Op::CONCAT);
+                }
+            }
+            return;
+        }
+
         if (auto literal = std::dynamic_pointer_cast<LiteralExpr>(expr)) {
             emit(Op::CONST, constantIndex(literal->value));
             return;
